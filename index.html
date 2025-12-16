@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Catálogo de Zapatos</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: linear-gradient(135deg, #1f2933, #111827);
+      padding:20px;
+      min-height:100vh;
+    }
+    h1 { text-align:center; color:#fff; }
+    .seccion {
+      background:#ffffffee;
+      padding:25px;
+      border-radius:14px;
+      margin-bottom:20px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+    }
+    input, button, textarea, select {
+      padding:10px;
+      margin:8px 0;
+      width:100%;
+      border-radius:8px;
+      border:1px solid #ccc;
+      font-size:15px;
+    }
+    button {
+      background:#111827;
+      color:#fff;
+      cursor:pointer;
+      border:none;
+    }
+    .menu {
+      display:flex;
+      gap:25px;
+      justify-content:center;
+      margin-top:60px;
+      flex-wrap:wrap;
+    }
+    .menu button {
+      padding:30px 40px;
+      font-size:20px;
+      border-radius:18px;
+    }
+    .zapato {
+      border-bottom:1px solid #ddd;
+      padding:20px 0;
+      display:flex;
+      gap:20px;
+      align-items:flex-start;
+    }
+    .imagenes { display:flex; gap:10px; flex-wrap:wrap; }
+    .zapato img {
+      width:120px;
+      border-radius:10px;
+      box-shadow:0 4px 10px rgba(0,0,0,0.2);
+    }
+    .volver { margin-top:20px; background:#6b7280; }
+    @media print {
+      body { background:#fff; }
+      .menu, .admin, .volver { display:none; }
+    }
+  </style>
+</head>
+<body>
+
+<h1>Catálogo de Zapatos</h1>
+
+<div id="menu" class="menu">
+  <button onclick="abrirAdmin()">🔒 Panel Administrador</button>
+  <button onclick="menuCatalogo()">👟 Ver Catálogo</button>
+</div>
+
+<div id="menuGenero" class="menu" style="display:none;">
+  <button onclick="abrirCatalogo('Dama')">👠 Dama</button>
+  <button onclick="abrirCatalogo('Caballero')">👞 Caballero</button>
+  <button class="volver" onclick="volverMenu()">⬅ Volver</button>
+</div>
+
+<div id="admin" class="seccion admin" style="display:none;">
+  <h2>Panel de Administrador</h2>
+
+  <input id="nombre" placeholder="Nombre del zapato" />
+
+  <select id="genero">
+    <option value="">Selecciona categoría</option>
+    <option value="Dama">Dama</option>
+    <option value="Caballero">Caballero</option>
+  </select>
+
+  <h3>📸 Fotos del zapato</h3>
+  <label>Subir desde archivos:</label>
+  <input type="file" id="imagenesArchivos" multiple accept="image/*" />
+
+  <label>O pegar links (uno por línea):</label>
+  <textarea id="imagenesLinks" placeholder="https://...jpg"></textarea>
+
+  <input id="tallas" placeholder="Tallas disponibles (ej: 35,36,37)" />
+  <button onclick="agregarZapato()">Agregar zapato</button>
+
+  <h3>Eliminar zapatos</h3>
+  <div id="adminLista"></div>
+
+  <button class="volver" onclick="volverMenu()">⬅ Volver</button>
+</div>
+
+<div id="catalogo" class="seccion" style="display:none;">
+  <h2 id="tituloCatalogo"></h2>
+  <div id="lista"></div>
+  <button class="volver" onclick="menuCatalogo()">⬅ Cambiar categoría</button>
+</div>
+
+<script>
+  let zapatos = JSON.parse(localStorage.getItem('zapatos')) || [];
+  let generoActual = '';
+
+  function ocultarTodo() {
+    ['menu','menuGenero','admin','catalogo'].forEach(id => document.getElementById(id).style.display = 'none');
+  }
+
+  function abrirAdmin() {
+    const pass = prompt('Ingresa la contraseña del panel administrador:');
+    if (pass !== 'original') {
+      alert('Contraseña incorrecta');
+      return;
+    }
+    ocultarTodo();
+    document.getElementById('admin').style.display = 'block';
+    renderAdmin();
+  }
+
+  function menuCatalogo() {
+    ocultarTodo();
+    document.getElementById('menuGenero').style.display = 'flex';
+  }
+
+  function abrirCatalogo(genero) {
+    generoActual = genero;
+    ocultarTodo();
+    document.getElementById('catalogo').style.display = 'block';
+    document.getElementById('tituloCatalogo').innerText = 'Zapatos de ' + genero;
+    mostrarZapatos();
+  }
+
+  function volverMenu() {
+    ocultarTodo();
+    document.getElementById('menu').style.display = 'flex';
+  }
+
+  function agregarZapato() {
+    const nombre = document.getElementById('nombre').value;
+    const genero = document.getElementById('genero').value;
+    const tallas = document.getElementById('tallas').value;
+    const files = document.getElementById('imagenesArchivos').files;
+    const links = document.getElementById('imagenesLinks').value.split('\n').filter(l => l.trim());
+
+    if (!nombre || !genero || !tallas || (files.length === 0 && links.length === 0)) {
+      alert('Completa todos los campos y agrega al menos una imagen');
+      return;
+    }
+
+    const imagenes = [...links];
+    let pendientes = files.length;
+
+    if (pendientes === 0) finalizar();
+
+    Array.from(files).forEach(file => {
+      const reader = new FileReader();
+      reader.onload = e => {
+        imagenes.push(e.target.result);
+        pendientes--;
+        if (pendientes === 0) finalizar();
+      };
+      reader.readAsDataURL(file);
+    });
+
+    function finalizar() {
+      zapatos.push({ nombre, genero, tallas, imagenes });
+      localStorage.setItem('zapatos', JSON.stringify(zapatos));
+      renderAdmin();
+    }
+
+    document.getElementById('nombre').value = '';
+    document.getElementById('genero').value = '';
+    document.getElementById('tallas').value = '';
+    document.getElementById('imagenesArchivos').value = '';
+    document.getElementById('imagenesLinks').value = '';
+  }
+
+  function eliminarZapato(index) {
+    if (confirm('¿Eliminar este zapato?')) {
+      zapatos.splice(index, 1);
+      localStorage.setItem('zapatos', JSON.stringify(zapatos));
+      renderAdmin();
+    }
+  }
+
+  function renderAdmin() {
+    const cont = document.getElementById('adminLista');
+    cont.innerHTML = '';
+    zapatos.forEach((z, i) => {
+      const div = document.createElement('div');
+      div.className = 'zapato';
+      div.innerHTML = `<div><strong>${z.nombre}</strong><br>Categoría: ${z.genero}<br>Tallas: ${z.tallas}<br><button onclick="eliminarZapato(${i})">❌ Eliminar</button></div>`;
+      cont.appendChild(div);
+    });
+  }
+
+  function mostrarZapatos() {
+    const lista = document.getElementById('lista');
+    lista.innerHTML = '';
+    zapatos.filter(z => z.genero === generoActual).forEach(z => {
+      const div = document.createElement('div');
+      div.className = 'zapato';
+      const imgs = z.imagenes.map(img => `<img src="${img}">`).join('');
+      div.innerHTML = `<div class="imagenes">${imgs}</div><div><strong>${z.nombre}</strong><br>Tallas: ${z.tallas}</div>`;
+      lista.appendChild(div);
+    });
+  }
+</script>
+
+</body>
+</html>
